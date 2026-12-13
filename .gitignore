@@ -165,7 +165,14 @@ cython_debug/
 # Chrome vecton database
 chroma_db/
 
-# Fake Orders database
-orders.db
+# Local SQLite databases
+*.db
+*.sqlite3
+data/orders.db
+src/orders.db
+
+# Dev & eval artifacts
+.ruff_cache/
+evals/latest_report.json
 
 .*DS_Store

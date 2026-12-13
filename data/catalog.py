@@ -1,4 +1,20 @@
-PRODUCTS = [
+"""Synthetic e-shop product catalog and FAQ knowledge base."""
+
+from __future__ import annotations
+
+from typing import Literal, TypedDict
+
+
+class CatalogDocument(TypedDict):
+    """Typed structure for a catalog product or FAQ document."""
+
+    id: str
+    typ: Literal["product", "faq"]
+    title: str
+    description: str
+
+
+PRODUCTS: list[dict[str, str]] = [
     {
         "id": "p001",
         "title": "Sluchátka SoundMax Pro X200",
@@ -29,11 +45,11 @@ PRODUCTS = [
             "baterie je až 7 dní při běžném používání. Kompatibilní s "
             "Android i iOS. Cena: 1 590 Kč."
         ),
-    }
+    },
 ]
 
-FAQ = [
-{
+FAQ: list[dict[str, str]] = [
+    {
         "id": "f001",
         "title": "Reklamace zboží",
         "description": (
@@ -66,8 +82,10 @@ FAQ = [
     },
 ]
 
-def get_documention():
-    documents = []
+
+def get_documents() -> list[CatalogDocument]:
+    """Return normalized product and FAQ documents ready for indexing."""
+    documents: list[CatalogDocument] = []
     for product in PRODUCTS:
         documents.append(
             {
@@ -87,3 +105,7 @@ def get_documention():
             }
         )
     return documents
+
+
+# Backwards-compatible alias for legacy callers.
+get_documention = get_documents

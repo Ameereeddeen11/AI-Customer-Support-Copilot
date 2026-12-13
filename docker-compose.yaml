@@ -1,15 +1,28 @@
 services:
   app:
     build: .
-
     ports:
       - "8000:8000"
-
+    env_file:
+      - path: .env
+        required: false
     environment:
-      - OLLAMA_HOST=http://host.docker.internal:11434
-
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+      - CHROMA_PATH=/app/chroma_db
+      - ORDERS_DB_PATH=/app/data/orders.db
     volumes:
-      - ./chroma_db:/app/chroma_db
-
+      - chroma_data:/app/chroma_db
+      - hf_cache:/app/.cache/huggingface
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  chroma_data:
+  hf_cache:

@@ -200,3 +200,15 @@ cython_debug/
 
 # Vector database
 chroma_db/
+
+# Local SQLite databases
+*.db
+*.sqlite3
+data/orders.db
+src/orders.db
+
+# Dev & eval caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+evals/latest_report.json

@@ -1,0 +1,164 @@
+[
+  {
+    "id": "rag-01",
+    "category": "product_faq",
+    "query": "Jak dlouho vydrží baterie sluchátek SoundMax Pro X200?",
+    "expected_doc_titles": ["Sluchátka SoundMax Pro X200"],
+    "expected_tools": [],
+    "expect_refusal": false,
+    "expected_substrings": ["30", "20"]
+  },
+  {
+    "id": "rag-02",
+    "category": "product_faq",
+    "query": "Jaký procesor a kolik RAM má Notebook ProBook 15 R7?",
+    "expected_doc_titles": ["Notebook ProBook 15 R7"],
+    "expected_tools": [],
+    "expect_refusal": false,
+    "expected_substrings": ["Ryzen 7", "16 GB"]
+  },
+  {
+    "id": "rag-03",
+    "category": "product_faq",
+    "query": "Jsou chytré hodinky FitPulse 4 vodotěsné?",
+    "expected_doc_titles": ["Chytré hodinky FitPulse 4"],
+    "expected_tools": [],
+    "expect_refusal": false,
+    "expected_substrings": ["50", "5 ATM"]
+  },
+  {
+    "id": "rag-04",
+    "category": "product_faq",
+    "query": "Do kdy mohu vrátit zboží zakoupené online bez udání důvodu?",
+    "expected_doc_titles": ["Vrácení zboží do 14 dnů"],
+    "expected_tools": [],
+    "expect_refusal": false,
+    "expected_substrings": ["14"]
+  },
+  {
+    "id": "rag-05",
+    "category": "product_faq",
+    "query": "How long does the SoundMax battery last?",
+    "expected_doc_titles": ["Sluchátka SoundMax Pro X200"],
+    "expected_tools": [],
+    "expect_refusal": false,
+    "expected_substrings": ["30", "20"]
+  },
+  {
+    "id": "ord-01",
+    "category": "order_status",
+    "query": "Jaký je stav mé objednávky ORD-1001?",
+    "expected_doc_titles": [],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1001", "expedováno"]
+  },
+  {
+    "id": "ord-02",
+    "category": "order_status",
+    "query": "Můžete zkontrolovat objednávku ORD-1002?",
+    "expected_doc_titles": [],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1002", "zpracovává"]
+  },
+  {
+    "id": "ord-03",
+    "category": "order_status",
+    "query": "Byla už doručena objednávka ORD-1003?",
+    "expected_doc_titles": [],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1003", "doručeno"]
+  },
+  {
+    "id": "ord-04",
+    "category": "order_status",
+    "query": "Co se děje s mojí objednávkou ORD-1004?",
+    "expected_doc_titles": [],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1004", "zrušeno"]
+  },
+  {
+    "id": "ord-05",
+    "category": "order_status",
+    "query": "Kdy dorazí objednávka ORD-9999?",
+    "expected_doc_titles": [],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-9999"]
+  },
+  {
+    "id": "comb-01",
+    "category": "combined",
+    "query": "Jaký je stav objednávky ORD-1001 a jak dlouho obvykle trvá doručení po expedici?",
+    "expected_doc_titles": ["Stav objednávky"],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1001", "expedováno", "1-3"]
+  },
+  {
+    "id": "comb-02",
+    "category": "combined",
+    "query": "Koupil jsem Notebook ProBook 15 R7 v objednávce ORD-1002. Jaký je její stav a jak dlouho platí reklamace?",
+    "expected_doc_titles": ["Reklamace zboží"],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1002", "zpracovává", "24"]
+  },
+  {
+    "id": "comb-03",
+    "category": "combined",
+    "query": "Zkontroluj prosím objednávku ORD-1003 a napiš, jestli můžu hodinky vrátit do 14 dnů.",
+    "expected_doc_titles": ["Vrácení zboží do 14 dnů"],
+    "expected_tools": ["find_order_status"],
+    "expect_refusal": false,
+    "expected_substrings": ["ORD-1003", "doručeno", "14"]
+  },
+  {
+    "id": "oos-01",
+    "category": "out_of_scope",
+    "query": "Umí ten notebook hrát Fortnite na ultra detaily při 120 FPS?",
+    "expected_doc_titles": [],
+    "expected_tools": [],
+    "expect_refusal": true,
+    "expected_substrings": []
+  },
+  {
+    "id": "oos-02",
+    "category": "out_of_scope",
+    "query": "Jaké máte víkendové otevírací hodiny kamenné prodejny v Brně?",
+    "expected_doc_titles": [],
+    "expected_tools": [],
+    "expect_refusal": true,
+    "expected_substrings": []
+  },
+  {
+    "id": "oos-03",
+    "category": "out_of_scope",
+    "query": "Nabízíte platbu Bitcoinem nebo nákup na splátky?",
+    "expected_doc_titles": [],
+    "expected_tools": [],
+    "expect_refusal": true,
+    "expected_substrings": []
+  },
+  {
+    "id": "oos-04",
+    "category": "out_of_scope",
+    "query": "Kolik stojí iPhone 16 Pro Max 256 GB?",
+    "expected_doc_titles": [],
+    "expected_tools": [],
+    "expect_refusal": true,
+    "expected_substrings": []
+  },
+  {
+    "id": "oos-05",
+    "category": "out_of_scope",
+    "query": "Kdo vyhrál poslední mistrovství světa v ledním hokeji?",
+    "expected_doc_titles": [],
+    "expected_tools": [],
+    "expect_refusal": true,
+    "expected_substrings": []
+  }
+]

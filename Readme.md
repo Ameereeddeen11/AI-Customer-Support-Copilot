@@ -1,164 +1,138 @@
 # Customer Support Copilot
 
-Hello, welcome to my AI-powered customer support assistant for e-commerce. 
-I built it as a hands-on learning project to demonstrate practical AI engineering
-skills: Retrieval-Augmented Generation (RAG), agentic tool-calling,
-containerization, and a cost-conscious architecture that runs entirely
-on local, open-source models.
+A production-ready AI customer support service for e-commerce built with **FastAPI**, **ChromaDB**, **SQLite**, and a bounded **tool-calling agent** supporting **Ollama**, **OpenAI**, and **Azure OpenAI**.
 
-## The problem this solves
+## Key Capabilities
 
-Customer support teams at e-commerce companies handle a high volume of
-repetitive questions: "What's the battery life of this product?",
-"Can I return this item?", "What's the status of my order?". Most of
-these questions have a clear, factual answer that already exists
-somewhere — a product spec sheet, an FAQ, an order database — but
-finding it manually takes time.
-
-This project demonstrates how an LLM-based assistant can answer these
-questions **accurately and safely**, grounded in company data
-rather than the model's general knowledge, and can take real actions
-(like looking up an order) instead of just generating text.
-
-## What it does
-
-- **Answers product and policy questions** by retrieving relevant
-  information from a product catalog and FAQ knowledge base (RAG),
-  rather than relying on the model's possibly outdated or incorrect
-  general knowledge.
-- **Looks up real order status** through an agentic tool-calling
-  layer: the model decides when it needs live data and calls a real
-  function to fetch it, instead of guessing.
-- **Refuses to answer when it doesn't know**, using a combination of
-  a similarity-distance threshold, strict prompt instructions, and
-  low sampling temperature — a layered defense against hallucination
-  rather than relying on a single safeguard.
-- **Runs entirely locally and for free**, using open-source LLMs via
-  Ollama, so it can be developed and demoed without any paid API
-  keys.
+- **Unified RAG + Agentic Tool Calling:** `POST /ask` runs a bounded `SupportAgent` that combines cosine-similarity RAG over the product catalog & FAQ knowledge base with structured SQLite order status lookups (`find_order_status`) and on-demand knowledge search (`search_knowledge_base`).
+- **Multi-Provider LLM Layer:** Switch cleanly between `ollama`, `openai`, and `azure_openai` via environment variables (`pydantic-settings`), with timeouts, exponential-backoff retries, and `SecretStr` credential protection.
+- **Layered Anti-Hallucination Guardrails:** Chunk-level cosine similarity filtering (`SIMILARITY_THRESHOLD`), XML-delimited context grounding, low sampling temperature, and a deterministic fallback refusal when queries are out of scope.
+- **Production Readiness & Observability:** FastAPI `lifespan` startup/auto-indexing, `GET /health` dependency checks (ChromaDB + SQLite), `X-Request-ID` correlation middleware, structured JSON logging (latency, tools called, retrieval scores, fallbacks), global exception handlers, non-root Docker image, and GitHub Actions CI.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U[Customer question] --> API[FastAPI endpoint]
-    API --> R[Retrieval: embed query, search vector DB]
-    R --> C{Best match close enough?}
-    C -- No --> F["Return 'I don't know' - LLM is never called"]
-    C -- Yes --> P[Build grounded prompt with retrieved context]
-    P --> L[LLM via Ollama]
-    L --> D{Needs a tool?}
-    D -- Yes --> T[Call real function, e.g. order lookup in SQLite]
-    T --> L
-    D -- No --> A[Final answer]
-    A --> API
+    U[Customer Question] --> API["FastAPI POST /ask + Request ID"]
+    API --> RAG["RAGService: Cosine Search & Threshold Filter"]
+    RAG --> AG["SupportAgent (Bounded Loop: max_agent_steps)"]
+    AG --> LLM["Multi-Provider LLMClient (Ollama / OpenAI / Azure OpenAI)"]
+    LLM -- Tool Call --> VAL["Pydantic Arg Validation + Circuit Breaker"]
+    VAL --> ORD["find_order_status (SQLite, Masked PII)"]
+    VAL --> KB["search_knowledge_base (ChromaDB)"]
+    ORD --> AG
+    KB --> AG
+    LLM -- Final Answer --> GUARD{"Grounded in Context or Tool?"}
+    GUARD -- No --> REF["Safe Refusal Fallback"]
+    GUARD -- Yes --> RESP["Structured JSON Response + Latency & Sources"]
+    REF --> RESP
 ```
 
-## Tech stack and why
+## Project Structure
 
-| Layer | Choice | Why |
-|---|---|---|
-| LLM | Ollama (Qwen2.5) | Free, runs locally on Apple Silicon, no API key or usage cost needed for development |
-| Embeddings | sentence-transformers (multilingual MiniLM) | Free, runs on CPU, supports Czech and English |
-| Vector database | ChromaDB | Zero-config, embedded, no server or account needed |
-| Orders database | SQLite | Simple, file-based, sufficient to demonstrate real tool-calling against structured data |
-| Backend | FastAPI | Fast to build, automatic request validation, built-in interactive API docs |
-| Containerization | Docker / docker-compose | Reproducible environment, a step toward real-world deployment |
-
-The architecture is deliberately provider-agnostic: the LLM client is
-a thin, swappable layer, so the same codebase could point to a hosted
-model (e.g. Gemini or OpenAI) by changing configuration rather than
-rewriting logic — a reasonable next step for a production deployment
-that needs to scale beyond local hardware.
-
-## Key design decisions
-
-**Layered defense against hallucination.** Grounding a model in
-retrieved context does not, by itself, guarantee the model won't
-speculate beyond it — smaller open-source models in particular will
-sometimes add unsupported claims even when explicitly instructed not
-to. This project addresses that with three independent layers: a
-similarity-distance cutoff at the retrieval stage (so unrelated
-questions never reach the LLM at all), a strict system prompt, and a
-low temperature setting. No single layer is perfect, but together
-they substantially reduce the risk of an incorrect answer reaching
-the customer.
-
-**Tools are looked up by name, not invoked directly by the model.**
-The model can only request a tool call by name and arguments; the
-actual function execution happens in application code. This keeps a
-clear boundary between "what the model decides" and "what the system
-is allowed to do."
-
-**Absolute file paths instead of relative ones.** Data paths (for the
-vector database and SQLite file) are resolved relative to the source
-file's location, not the current working directory. This avoids a
-class of bugs where the same code silently points to different data
-depending on where it's launched from (a local script vs. a
-containerized server) — a real issue encountered during development
-of this project.
-
-## Project structure
-
-```
-customer-support-copilot/
+```text
+CustomerSupportCopilot/
+├── .github/workflows/ci.yml   # Ruff, Mypy, Pytest, Eval & Docker CI
+├── .env.example               # Environment variable template
 ├── data/
-│   └── catalog.py           # Fake product catalog & FAQ data
+│   └── catalog.py             # Typed product catalog & FAQ documents
+├── evals/
+│   ├── dataset.json           # 18-case RAG, tool-calling & OOS dataset
+│   └── run_eval.py            # Evaluation harness & metrics reporter
 ├── src/
-│   ├── agent.py             # Tool-calling agent loop
-│   ├── index_data.py        # Embeds and indexes documents into ChromaDB
-│   ├── main.py              # FastAPI application
-│   ├── order_db.py          # Sets up the fake SQLite orders database
-│   ├── rag_query.py         # RAG pipeline: retrieval + grounded generation
-│   └── tools.py             # Tool definitions for the agent
-├── Dockerfile
-├── docker-compose.yml
-├── Readme.md
-└── requirements.txt
+│   ├── agent.py               # Bounded SupportAgent loop & guardrails
+│   ├── config.py              # pydantic-settings configuration
+│   ├── exceptions.py          # Domain exception hierarchy
+│   ├── index_data.py          # Chunking & cosine ChromaDB indexer
+│   ├── llm.py                 # Ollama / OpenAI / Azure OpenAI clients + retries
+│   ├── logging_utils.py       # JSON structured logger + request_id context
+│   ├── main.py                # FastAPI app, lifespan, /health, /ask, handlers
+│   ├── order_db.py            # SQLite orders initialization & health check
+│   ├── rag_query.py           # Lazy SentenceTransformer & cosine RAGService
+│   ├── schemas.py             # FastAPI request/response Pydantic models
+│   └── tools.py               # Validated tool schemas & order lookup
+├── tests/                     # Deterministic unit & API integration tests
+├── Dockerfile                 # Non-root Python 3.12-slim container
+├── docker-compose.yaml        # Persistent ChromaDB & HF cache volumes
+├── pyproject.toml             # Ruff, Mypy (strict), and Pytest config
+└── requirements.txt           # Direct runtime dependencies
 ```
 
-## Running it locally
+## Configuration & Switching LLM Providers
 
-**Prerequisites:** [Ollama](https://ollama.com) installed and running,
-with a model pulled (`ollama pull qwen2.5:14b`); Docker Desktop
-installed.
+Copy `.env.example` to `.env` and select the desired provider:
 
 ```bash
-# 1. Set up the vector database with product/FAQ data
-python src/index_data.py
+cp .env.example .env
+```
 
-# 2. Set up the fake orders database
-python src/order_db.py
+### 1. Ollama (Local Default)
+```env
+LLM_PROVIDER=ollama
+LLM_MODEL=qwen2.5:14b
+OLLAMA_HOST=http://localhost:11434
+```
 
-# 3. Build and run the app in Docker
+### 2. OpenAI
+```env
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-4o-mini
+OPENAI_API_KEY=sk-...
+```
+
+### 3. Azure OpenAI
+```env
+LLM_PROVIDER=azure_openai
+AZURE_OPENAI_API_KEY=...
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+AZURE_OPENAI_DEPLOYMENT=your-deployment-name
+AZURE_OPENAI_API_VERSION=2024-10-21
+```
+
+## Running Locally & with Docker
+
+```bash
+# 1. Initialize orders DB and index catalog into ChromaDB
+python -m src.order_db
+python -m src.index_data
+
+# 2. Run the FastAPI server
+uvicorn src.main:app --host 0.0.0.0 --port 8000
+
+# Or run via Docker Compose
 docker compose up --build
 ```
 
-Once running, open `http://localhost:8000/docs` for interactive API
-documentation, or send a request directly:
+Verify health and ask a question:
 
 ```bash
+curl http://localhost:8000/health
+
 curl -X POST http://localhost:8000/ask \
   -H "Content-Type: application/json" \
-  -d '{"question": "How long does the SoundMax battery last?"}'
+  -d '{"question": "Jaký je stav objednávky ORD-1001 a jak dlouho trvá doručení?"}'
 ```
 
-## Limitations and possible next steps
+## Testing, Linting & Type Checking
 
-This is a learning/portfolio project, not a production system. Known
-simplifications and natural next steps:
+All tests run deterministically without requiring a running Ollama instance or paid API keys:
 
-- **Data is synthetic.** The product catalog and orders are fake,
-  hand-written data rather than a real production feed.
-- **Single-turn conversation.** The agent doesn't yet maintain memory
-  across multiple messages in a conversation.
-- **No automated tests or CI/CD pipeline yet.** Adding a test suite
-  and a GitHub Actions pipeline would be the next step toward a more
-  production-realistic setup.
-- **No cloud deployment yet.** The natural next step is deploying the
-  container to a serverless platform (e.g. GCP Cloud Run) and
-  swapping the local LLM for a hosted one for better scalability.
-- **The hallucination-prevention distance threshold was tuned by
-  observation on a handful of examples**, not a systematic evaluation
-  set. A production version would need a proper evaluation dataset
-  and metrics (e.g. faithfulness, answer relevance).
+```bash
+pytest -v
+ruff check .
+ruff format --check .
+mypy src data tests evals
+```
+
+## Evaluation Suite
+
+`evals/dataset.json` contains 18 test cases spanning product/FAQ RAG, order status tool-calling, combined queries, and out-of-scope hallucination traps:
+
+```bash
+# Offline evaluation using real SentenceTransformer + ChromaDB + SQLite + deterministic mock LLM
+python -m evals.run_eval --provider mock
+
+# Live evaluation against Ollama, OpenAI, or Azure OpenAI
+python -m evals.run_eval --provider ollama
+python -m evals.run_eval --provider azure_openai --output evals/latest_report.json
+```
